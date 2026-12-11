@@ -24,6 +24,15 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;padding
 #log{font:12px ui-monospace,monospace;white-space:pre-wrap;max-height:200px;overflow:auto}
 .warn{color:var(--acc);font-weight:700}
 input[type=file]{display:none}
+[hidden]{display:none!important}
+#pages:empty,#log:empty{display:none}
+input[type=password],input[type=text]{font:inherit;width:100%;min-height:44px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#store{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#store li{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 8px}
+#store li code{flex:1;font:15px ui-monospace,monospace;overflow-wrap:anywhere}
+#store li button{min-height:40px;padding:6px 10px}
+#store:empty{display:none}
+button.sub{background:#6b7a83}
 </style>
 </head>
 <body>
@@ -54,6 +63,25 @@ input[type=file]{display:none}
 <div id="pages"></div>
 <p id="textmsg"></p>
 <button id="send" class="big" disabled>펜으로 보내기</button>
+</section>
+
+<section>
+<h2>4. 자동 풀이 (Claude)</h2>
+<p>사진이 찍히면 Claude가 문제 번호별로 답을 구해 이 폰에 저장하고, 펜으로 바로 보냅니다.</p>
+<input id="apikey" type="password" autocomplete="off" placeholder="Anthropic API 키 (sk-ant-…)">
+<div class="row" style="margin-top:8px"><button id="keysave">키 저장</button><button id="keydel" class="sub">키 지우기</button>
+<label><input id="auto" type="checkbox" checked> 찍으면 자동으로 풀고 보내기</label></div>
+<p>키는 <b>이 폰의 브라우저 안에만</b> 저장되고, 사진과 함께 Anthropic 서버로만 갑니다. GitHub에는 올라가지 않습니다.</p>
+<div class="row"><button id="solve" disabled>지금 사진 풀기</button></div>
+<p id="solvemsg"></p>
+</section>
+
+<section>
+<h2>5. 번호별 답</h2>
+<p>펜에서는 번호마다 새 쪽에서 시작합니다 (예: <code>3) x = 2 or</code>). PAGE 버튼으로 넘기면 끝에서 처음으로 돌아갑니다.</p>
+<ul id="store"></ul>
+<p id="storemsg"></p>
+<div class="row"><button id="sendall" disabled>저장된 답 전체 펜으로</button><button id="clearall" class="sub">모두 지우기</button></div>
 </section>
 
 <section>
@@ -142,7 +170,7 @@ window.PC={crc32,encode,Assembler,toAscii,wrap,paginate};
 /* ---------- BLE ---------- */
 let device=null,evt=null,wr=null,rx=new Assembler(),gen=0,seq=Math.floor(Math.random()*65536),pending=new Map(),busy=false,writeQ=Promise.resolve();
 const seen=new Set();
-const setState=s=>{$('state').textContent=s;$('send').disabled=!(wr&&pageCache);$('disconnect').disabled=!device};
+const setState=s=>{$('state').textContent=s;$('send').disabled=!(wr&&pageCache);$('disconnect').disabled=!device;renderStore()};
 function writeFrames(frames){
   const g=gen;
   const job=writeQ.then(async()=>{for(const f of frames){if(g!==gen||!wr)throw Error('연결 끊김');await wr.writeValueWithResponse(f)}});
@@ -232,8 +260,9 @@ $('cam').onclick=async()=>{
   }catch(e){log('카메라 실패: '+e.message)}
 };
 function showBlob(b,src){
-  lastBlob=b;const u=URL.createObjectURL(b);$('shot').src=u;$('shot').hidden=false;$('save').disabled=false;
+  lastBlob=b;const u=URL.createObjectURL(b);$('shot').src=u;$('shot').hidden=false;$('save').disabled=false;$('solve').disabled=false;
   $('shotinfo').textContent=new Date().toLocaleTimeString()+' '+src+' ('+Math.round(b.size/1024)+' KB)';
+  if($('auto').checked)solvePhoto(b);
 }
 async function capture(){
   if(!stream){log('카메라가 꺼져 있음 — "사진 고르기/찍기"로 찍어 주세요');navigator.vibrate?.(300);return}
@@ -247,6 +276,123 @@ async function capture(){
 }
 $('file').onchange=e=>{const f=e.target.files[0];if(f)showBlob(f,'직접 촬영')};
 $('save').onclick=()=>{if(!lastBlob)return;const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download='campen_'+Date.now()+'.jpg';a.click()};
+
+/* ---------- 번호별 저장 (이 폰 localStorage) ---------- */
+const STORE_KEY='campen.answers.v1',KEY_KEY='campen.apikey';
+const loadStore=()=>{try{return JSON.parse(localStorage.getItem(STORE_KEY))||{}}catch(e){return {}}};
+let store=loadStore();
+const saveStore=()=>localStorage.setItem(STORE_KEY,JSON.stringify(store));
+const byNo=(a,b)=>a.localeCompare(b,'en',{numeric:true});
+/* 펜에 못 쓰는 글자는 바꾸고, 남는 것은 ? 로 */
+function safeAscii(t){t=String(t).replace(/√/g,'sqrt').replace(/[·∙⋅]/g,'*').replace(/°/g,'deg');try{return toAscii(t)}catch(e){
+  t=t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>PLAIN[SUP.indexOf(c)]).join('')+')').replace(/[₀₁₂₃₄₅₆₇₈₉₋₊]+/g,m=>'_('+[...m].map(c=>PLAIN[SUB.indexOf(c)]).join('')+')');
+  return [...t].map(ch=>SUBS[ch]??ch).map(ch=>{const o=ch.codePointAt(0);return o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
+const cleanNo=n=>safeAscii(String(n)).replace(/\s/g,'').slice(0,8)||'?';
+/* 번호마다 새 쪽에서 시작: "3) 답…". 64쪽·1024바이트를 넘으면 뒤 번호는 뺌 */
+function layout(nos){
+  const pages=[],sent=[],left=[];
+  for(const no of nos){
+    const p=wrap(safeAscii(no+') '+store[no].answer),12);
+    const next=pages.concat(p);
+    if(next.length>64||next.join('\n').length>1024){left.push(no);continue}
+    pages.push(...p);sent.push(no);
+  }
+  return {pages,sent,left};
+}
+async function sendNos(nos,why){
+  nos=nos.filter(n=>store[n]);if(!nos.length)return;
+  const {pages,sent,left}=layout(nos);
+  if(!pages.length){log('보낼 답이 너무 깁니다');return}
+  if(!wr){log(why+': 펜이 연결되어 있지 않아 저장만 함 ('+sent.join(', ')+')');return}
+  try{await sendText(pages);log(why+': 펜으로 보냄 — '+sent.join(', ')+'번 ('+pages.length+'쪽)'+(left.length?' / 넘쳐서 뺌: '+left.join(', '):''));
+    $('storemsg').textContent='펜에 표시 중: '+sent.join(', ')+'번'+(left.length?' (넘쳐서 뺀 번호: '+left.join(', ')+')':'')}
+  catch(e){log(why+': 보내기 실패 — '+e.message)}
+}
+function renderStore(){
+  const ul=$('store');if(!ul)return;ul.textContent='';
+  const nos=Object.keys(store).sort(byNo);
+  for(const no of nos){
+    const li=document.createElement('li'),c=document.createElement('code'),b=document.createElement('button'),d=document.createElement('button');
+    c.textContent=no+') '+store[no].answer;
+    b.textContent='펜으로';b.disabled=!wr;b.onclick=()=>sendNos([no],no+'번');
+    d.textContent='지움';d.className='sub';d.onclick=()=>{delete store[no];saveStore();renderStore()};
+    li.append(c,b,d);ul.append(li);
+  }
+  $('sendall').disabled=!(wr&&nos.length);
+  if(!nos.length)$('storemsg').textContent='아직 저장된 답이 없습니다.';
+}
+$('sendall').onclick=()=>sendNos(Object.keys(store).sort(byNo),'전체');
+$('clearall').onclick=()=>{if(confirm('저장된 답을 모두 지울까요?')){store={};saveStore();renderStore()}};
+
+/* ---------- 자동 풀이: Claude API (공식 SDK, 브라우저에서 직접 호출) ---------- */
+const SDK_URL='https://esm.sh/@anthropic-ai/sdk@1.20.0';
+const MODEL='claude-opus-5-5';
+const SYSTEM=`You read a photo of exam or homework problems (any subject, any language, printed or handwritten) and solve them.
+For every problem in the photo, return its number and its final answer.
+The answer is shown on a tiny pen screen 12 characters wide, so:
+- Give only the final answer, no explanation. Keep it under 60 characters.
+- Use plain ASCII only: no Korean, no Unicode math. Write sqrt(2), pi, x^2, <=, >=, deg.
+- Multiple choice: give the choice as printed, e.g. "3" or "(3) 12" or "B".
+- Several sub-answers: separate with "; ", e.g. "a) 4; b) -1".
+"no" is the problem number as printed (e.g. "12", "3-2"). If no number is printed, use A1, A2, ... in reading order.
+If a problem is cut off or unreadable, set answer to "?".
+If the photo has no problems, return an empty list.`;
+const SCHEMA={type:'object',properties:{problems:{type:'array',items:{type:'object',properties:{no:{type:'string'},answer:{type:'string'}},required:['no','answer'],additionalProperties:false}}},required:['problems'],additionalProperties:false};
+let sdk=null;
+async function client(){
+  const key=localStorage.getItem(KEY_KEY);if(!key)throw Error('API 키가 없습니다 (4번에서 저장)');
+  sdk??=(await import(SDK_URL)).default;
+  return new sdk({apiKey:key,dangerouslyAllowBrowser:true});
+}
+/* 긴 변 2048px JPEG로 줄여 보냄 (전송량·비용 절감, API 이미지 한도 안) */
+async function toJpegB64(blob){
+  const bm=await createImageBitmap(blob),s=Math.min(1,2048/Math.max(bm.width,bm.height));
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+  c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();
+  const j=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+  const u=await new Promise((r,x)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=x;f.readAsDataURL(j)});
+  return u.slice(u.indexOf(',')+1);
+}
+async function callClaude(b64){
+  const c=await client();
+  const res=await c.beta.messages.create({
+    model:MODEL,max_tokens:16000,
+    betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+    output_config:{effort:'high',format:{type:'json_schema',schema:SCHEMA}},
+    system:SYSTEM,
+    messages:[{role:'user',content:[
+      {type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},
+      {type:'text',text:'Solve every problem in this photo.'}]}]
+  });
+  if(res.stop_reason==='refusal')throw Error('Claude가 이 사진은 답하지 않음'+(res.stop_details?.category?' ('+res.stop_details.category+')':''));
+  if(res.stop_reason==='max_tokens')throw Error('답이 너무 길어 잘림');
+  const t=res.content.filter(b=>b.type==='text').map(b=>b.text).join('');
+  return JSON.parse(t).problems;
+}
+let solving=0;
+async function solvePhoto(blob){
+  if(!localStorage.getItem(KEY_KEY)){$('solvemsg').textContent='API 키가 없어 자동 풀이를 건너뜀 (4번에서 저장)';return}
+  solving++;const t0=Date.now();$('solvemsg').textContent='풀이 중… (보통 수십 초)';
+  try{
+    const probs=await PC.callClaude(await toJpegB64(blob));
+    const nos=[];
+    for(const p of probs||[]){const no=cleanNo(p.no),a=String(p.answer||'').trim()||'?';store[no]={answer:a,ts:Date.now()};if(!nos.includes(no))nos.push(no)}
+    saveStore();renderStore();
+    const sec=Math.round((Date.now()-t0)/1000);
+    if(!nos.length){$('solvemsg').textContent='문제를 찾지 못함 ('+sec+'초)';log('풀이: 문제 없음');return}
+    $('solvemsg').textContent=nos.length+'문제 풀이 완료 ('+sec+'초): '+nos.join(', ')+'번';
+    log('풀이 완료: '+nos.map(n=>n+') '+store[n].answer).join(' | '));
+    await sendNos(nos.sort(byNo),'자동');
+  }catch(e){$('solvemsg').textContent='풀이 실패: '+e.message;log('풀이 실패: '+e.message)}
+  finally{solving--}
+}
+PC.callClaude=callClaude;PC.layout=layout;PC.solvePhoto=solvePhoto;PC.store=()=>store;
+$('solve').onclick=()=>{if(lastBlob)solvePhoto(lastBlob)};
+$('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
+$('keysave').onclick=()=>{const v=$('apikey').value.trim();if(!v||v.startsWith('•'))return;
+  if(!v.startsWith('sk-ant-')){$('solvemsg').textContent='Anthropic 키는 sk-ant- 로 시작합니다';return}
+  localStorage.setItem(KEY_KEY,v);$('apikey').value='••••••••';$('solvemsg').textContent='키 저장됨 (이 폰에만)'};
+$('keydel').onclick=()=>{localStorage.removeItem(KEY_KEY);$('apikey').value='';$('solvemsg').textContent='키 지움'};
 
 if(!('bluetooth' in navigator)||!isSecureContext){
   $('support').hidden=false;
