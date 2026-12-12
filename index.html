@@ -30,7 +30,7 @@ input[type=password],input[type=text],input[type=datetime-local]{font:inherit;wi
 #store{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 #store li{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 8px}
 #store li{flex-wrap:wrap}
-#store li code{flex:1 1 100%;font:14px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap;max-height:11em;overflow:auto}
+#store li code{flex:1 1 100%;font:14px/1.35 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
 #store li button{min-height:40px;padding:6px 10px}
 #store:empty{display:none}
 #wdirs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}#wdirs:empty{display:none}
@@ -806,7 +806,7 @@ $('keysave').onclick=()=>{const v=$('apikey').value.trim();if(!v||v.startsWith('
 $('keydel').onclick=()=>{localStorage.removeItem(KEY_KEY);$('apikey').value='';$('solvemsg').textContent='키 지움'};
 
 /* ---------- 판 확인: 오래 열어 둔 화면이 예전 판이면 알려 줌 (10분마다, 화면으로 돌아올 때) ---------- */
-const HUB_VERSION='12-12 v9';$('ver').textContent=HUB_VERSION;let verAt=0;
+const HUB_VERSION='12-12 v10';$('ver').textContent=HUB_VERSION;let verAt=0;
 async function checkUpdate(){
   if(Date.now()-verAt<60000)return;verAt=Date.now();
   try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const HUB_VERSION='([^']+)'/);
