@@ -45,6 +45,8 @@ button.sub{background:#6b7a83}
 <h2>1. 펜 연결</h2>
 <div class="row"><button id="connect">펜 찾아 연결</button><button id="disconnect" disabled>연결 끊기</button></div>
 <p>상태: <span id="state">연결 안 됨</span></p>
+<label><input id="glyphs" type="checkbox"> 펜 펌웨어 09.2 (∀ ∃ ∈ ⊆ ⇒ α 같은 수학 기호를 펜에 그대로 표시)</label>
+<p>09.1 펜이면 기호를 거부하므로, 그때는 자동으로 끄고 영문(all, ex, in …)으로 다시 보냅니다.</p>
 <p>처음 한 번은 펜의 두 버튼을 누른 채 켜서(60초 페어링 창) 연결하고, 폰에 뜨는 "페어링" 창을 허용합니다.</p>
 </section>
 
@@ -136,13 +138,18 @@ class Assembler{
 }
 
 /* Same rules as hub pencam/text.py: strict ASCII, 12-char pages, max 64 pages / 1024 bytes */
-const SUBS={'π':'pi','θ':'theta','α':'alpha','β':'beta','γ':'gamma','Δ':'Delta','μ':'mu','ρ':'rho','λ':'lambda','ω':'omega','Ω':'Ohm','×':'*','÷':'/','−':'-','–':'-','—':'-','≤':'<=','≥':'>=','≠':'!=','≈':'~','∞':'inf','ᵢ':'_i','“':'"','”':'"','‘':"'",'’':"'",'…':'...',' ':' '};
+const SUBS={'∀':'all ','∃':'ex ','∄':'no ','∈':' in ','∉':' !in ','∋':' has ','⊆':' sub ','⊂':' sub ','⊊':' psub ','⊇':' sup ','⊃':' sup ','∪':' U ','∩':' cap ','⋃':'U','⋂':'cap','∅':'{}','⇒':' => ','⟹':' => ','⇐':' <== ','⇔':' <=> ','⟺':' <=> ','→':' -> ','⟶':' -> ','↦':' |-> ','←':' <- ','∘':' o ','≅':' ~= ','≃':' ~= ','∼':'~','≡':' == ','∖':'\\','∧':' & ','∨':' or ','¬':'!','∎':'[]','■':'[]','□':'[]','∂':'d','∫':'int ','∑':'sum ','∏':'prod ','‖':'||','⟨':'<','⟩':'>','′':"'",'ℝ':'R','ℕ':'N','ℤ':'Z','ℚ':'Q','ℂ':'C','φ':'phi','ϕ':'phi','τ':'tau','σ':'sigma','ε':'eps','ϵ':'eps','δ':'delta','Σ':'Sigma','ψ':'psi','η':'eta','κ':'kappa','ξ':'xi','χ':'chi','ν':'nu','ζ':'zeta','Γ':'Gamma','Φ':'Phi','Λ':'Lambda','Π':'Pi','Ψ':'Psi','π':'pi','θ':'theta','α':'alpha','β':'beta','γ':'gamma','Δ':'Delta','μ':'mu','ρ':'rho','λ':'lambda','ω':'omega','Ω':'Ohm','×':' x ','÷':'/','−':'-','–':'-','—':'-','≤':'<=','≥':'>=','≠':'!=','≈':'~','∞':'inf','ᵢ':'_i','“':'"','”':'"','‘':"'",'’':"'",'…':'...',' ':' '};
 const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺',SUB='₀₁₂₃₄₅₆₇₈₉₋₊',PLAIN='0123456789-+';
+/* 펜 펌웨어 09.2 글꼴: 아래 글자는 바이트 128부터 차례로. 09.1 펜은 ASCII만 받음 */
+const GLYPHS='∀∃∈∉⊆⊂⊇∪∩∅⇒⇔→↦≠≤≥≅∘×αβγδεφπστλμωθρηκξψΓΔΣΦΩℝℕℤℚ∞∂√∫∎←∋≈±·°¬∧∨',GMAP=Object.fromEntries([...GLYPHS].map((c,i)=>[c,128+i]));
+let penGlyphs=localStorage.getItem('campen.glyphs')!=='0';
+const keepG=ch=>penGlyphs&&GMAP[ch]!==undefined;
+function penBytes(str){return Uint8Array.from([...str].map(ch=>GMAP[ch]??ch.charCodeAt(0)))}
 function toAscii(t){
   t=t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>PLAIN[SUP.indexOf(c)]).join('')+')');
   t=t.replace(/[₀₁₂₃₄₅₆₇₈₉₋₊]+/g,m=>'_('+[...m].map(c=>PLAIN[SUB.indexOf(c)]).join('')+')');
-  const c=[...t].map(ch=>SUBS[ch]??ch).join('');
-  const bad=[...new Set([...c].filter(ch=>{const o=ch.codePointAt(0);return (o>126||o<32)&&!'\n\r\t'.includes(ch)}))];
+  const c=[...t].map(ch=>keepG(ch)?ch:(SUBS[ch]??ch)).join('');
+  const bad=[...new Set([...c].filter(ch=>{const o=ch.codePointAt(0);return (o>126||o<32)&&!'\n\r\t'.includes(ch)&&!keepG(ch)}))];
   if(bad.length)throw Error('지원하지 않는 글자: '+bad.join(' ')+' (영어·숫자·ASCII 기호로 바꿔 주세요)');
   return c.split(/\s+/).filter(Boolean).join(' ');
 }
@@ -165,7 +172,7 @@ function paginate(text){
   const plain=toAscii(text);if(!plain)throw Error('답이 비어 있습니다');
   const pages=wrap(plain,12);
   if(pages.length>64)throw Error('64쪽을 넘습니다. 줄여 주세요');
-  if(pages.join('\n').length>1024)throw Error('펜 버퍼(1024바이트)를 넘습니다');
+  if(penBytes(pages.join('\n')).length>1024)throw Error('펜 버퍼(1024바이트)를 넘습니다');
   return pages;
 }
 window.PC={crc32,encode,Assembler,toAscii,wrap,paginate};
@@ -225,7 +232,7 @@ $('connect').onclick=async()=>{
 $('disconnect').onclick=()=>{const d=device;device=null;gen++;wr=null;if(d&&d.gatt.connected)d.gatt.disconnect();setState('연결 안 됨')};
 
 async function sendText(pages){
-  const body=new TextEncoder().encode(pages.join('\n'));
+  const body=penBytes(pages.join('\n'));
   seq=(seq+1)&0xffff;const s=seq,frames=encode(K.TEXT,s,body);
   const ack=new Promise(r=>pending.set(s,r));
   try{
@@ -234,7 +241,7 @@ async function sendText(pages){
       const r=await Promise.race([ack,new Promise(t=>setTimeout(()=>t('timeout'),3000))]);
       if(r==='timeout'){if(attempt)throw Error('펜이 3초 안에 확인하지 않음');log('확인 없음 — 한 번 다시 보냄');continue}
       if(r===0)return;
-      throw Error(r===1?'펜이 바쁨':r===2?'펜이 거부함':'연결 끊김');
+      throw Object.assign(Error(r===1?'펜이 바쁨':r===2?'펜이 거부함':'연결 끊김'),{rejected:r===2});
     }
   }finally{pending.delete(s)}
 }
@@ -247,7 +254,11 @@ $('answer').oninput=()=>{
 };
 $('send').onclick=async()=>{
   if(!pageCache)return;$('send').disabled=true;
-  try{await sendText(pageCache);log('펜이 답을 받음 ('+pageCache.length+'쪽)');$('textmsg').textContent='보냄 ✓'}
+  try{
+    try{await sendText(pageCache)}
+    catch(e){if(!(e.rejected&&penGlyphs&&hasGlyph(pageCache)))throw e;
+      log('펜이 수학 기호를 거부함 (09.1 펌웨어로 보임) — 영문 변환으로 다시 보냄');setGlyphs(false);if(!pageCache)throw Error('영문으로 바꿀 수 없는 글자가 있음');await sendText(pageCache)}
+    log('펜이 답을 받음 ('+pageCache.length+'쪽)');$('textmsg').textContent='보냄 ✓'}
   catch(e){log('보내기 실패: '+e.message);$('textmsg').textContent='실패: '+e.message}
   finally{setState($('state').textContent)}
 };
@@ -287,14 +298,14 @@ let store=loadStore();
 const saveStore=()=>localStorage.setItem(STORE_KEY,JSON.stringify(store));
 const byNo=(a,b)=>a.localeCompare(b,'en',{numeric:true});
 /* 펜에 못 쓰는 글자는 바꾸고, 남는 것은 ? 로 */
-function safeAscii(t){t=String(t).replace(/√/g,'sqrt').replace(/[·∙⋅]/g,'*').replace(/°/g,'deg');try{return toAscii(t)}catch(e){
+function safeAscii(t){t=String(t).replace(/[∙⋅]/g,'·');if(!penGlyphs)t=t.replace(/√/g,'sqrt').replace(/·/g,'*').replace(/°/g,'deg');try{return toAscii(t)}catch(e){
   t=t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>PLAIN[SUP.indexOf(c)]).join('')+')').replace(/[₀₁₂₃₄₅₆₇₈₉₋₊]+/g,m=>'_('+[...m].map(c=>PLAIN[SUB.indexOf(c)]).join('')+')');
-  return [...t].map(ch=>SUBS[ch]??ch).map(ch=>{const o=ch.codePointAt(0);return o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
+  return [...t].map(ch=>keepG(ch)?ch:(SUBS[ch]??ch)).map(ch=>{const o=ch.codePointAt(0);return keepG(ch)?ch:o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
 const cleanNo=n=>safeAscii(String(n)).replace(/\s/g,'').slice(0,8)||'?';
 /* 번호마다 새 쪽에서 시작: "3) 답…". 펜 한 번에 64쪽·1024바이트.
    한 번호가 넘치면 여러 묶음으로 나누고, 묶음 첫 쪽에 "[3] 2/3" 같은 머리쪽을 붙임 */
 const label=no=>/[)\]]$/.test(no)?no:no+')';
-const fits=p=>p.length<=64&&p.join('\n').length<=1024;
+const fits=p=>p.length<=64&&penBytes(p.join('\n')).length<=1024;
 function chunksOf(no){
   const body=wrap(safeAscii(label(no)+' '+store[no].answer),12);
   if(fits(body))return [body];
@@ -313,17 +324,29 @@ function layout(nos){
   }
   return {pages,sent,left};
 }
-async function sendPages(pages,label,why,left=[]){
-  if(!pages.length){log('보낼 답이 없습니다');return}
+function setGlyphs(on){penGlyphs=on;localStorage.setItem('campen.glyphs',on?'1':'0');$('glyphs').checked=on;renderStore();$('answer').oninput()}
+const hasGlyph=pages=>[...pages.join('')].some(ch=>GMAP[ch]!==undefined);
+/* make: 현재 글꼴 설정으로 쪽을 만드는 함수 (09.1 펜이 거부하면 영문으로 다시 만들어 보냄) */
+async function sendPages(make,label,why,left=[]){
+  let pages=make();
+  if(!pages||!pages.length){log('보낼 답이 없습니다');return}
   if(!wr){log(why+': 펜이 연결되어 있지 않아 저장만 함 ('+label+')');return}
-  try{await sendText(pages);log(why+': 펜으로 보냄 — '+label+' ('+pages.length+'쪽)'+(left.length?' / 이번에 못 보낸 번호: '+left.join(', '):''));
+  try{
+    try{await sendText(pages)}
+    catch(e){
+      if(!(e.rejected&&penGlyphs&&hasGlyph(pages)))throw e;
+      log('펜이 수학 기호를 거부함 (09.1 펌웨어로 보임) — 영문 변환으로 다시 보냄');
+      setGlyphs(false);pages=make();if(!pages||!pages.length)throw Error('영문으로 바꾸니 묶음이 달라짐 — 5번 칸에서 다시 골라 주세요');
+      await sendText(pages);
+    }
+    log(why+': 펜으로 보냄 — '+label+' ('+pages.length+'쪽)'+(left.length?' / 이번에 못 보낸 번호: '+left.join(', '):''));
     $('storemsg').textContent='펜에 표시 중: '+label+' ('+pages.length+'쪽)'+(left.length?' — 못 보낸 번호는 아래에서 골라 보내세요: '+left.join(', '):'')}
   catch(e){log(why+': 보내기 실패 — '+e.message)}
 }
 async function sendNos(nos,why){
   nos=nos.filter(n=>store[n]);if(!nos.length)return;
-  const {pages,sent,left}=layout(nos);
-  await sendPages(pages,sent.join(', ')+'번',why,left);
+  const {sent,left}=layout(nos);
+  await sendPages(()=>layout(nos).pages,sent.join(', ')+'번',why,left);
 }
 function renderStore(){
   const ul=$('store');if(!ul)return;ul.textContent='';
@@ -334,7 +357,7 @@ function renderStore(){
     const ch=chunksOf(no);
     ch.forEach((pages,i)=>{const b=document.createElement('button');
       b.textContent=ch.length>1?'펜 '+(i+1)+'/'+ch.length:'펜으로 ('+pages.length+'쪽)';b.disabled=!wr;
-      b.onclick=()=>sendPages(pages,no+'번'+(ch.length>1?' '+(i+1)+'/'+ch.length:''),no+'번');li.append(b)});
+      b.onclick=()=>sendPages(()=>chunksOf(no)[i],no+'번'+(ch.length>1?' '+(i+1)+'/'+ch.length:''),no+'번');li.append(b)});
     d.textContent='지움';d.className='sub';d.onclick=()=>{delete store[no];saveStore();renderStore()};
     li.append(d);ul.append(li);
   }
@@ -365,9 +388,11 @@ Example of the expected style (problem: "Show that X = {a,b,c,d} with tau = {0, 
 
 Numbering: "no" is the problem number as printed. Each lettered part is its own entry: "1a", "1b", "1c" (or "1(a)" if printed that way). If no number is printed, use A1, A2, ... in reading order.
 
-The answer is read on a tiny ASCII-only pen screen, so:
-- Plain ASCII only: no Korean, no Unicode math, no LaTeX, no Markdown.
-- Write math in ASCII: in, not in, subset, U (union), cap (intersection), empty, for all, exists, ->, =>, <=>, <=, >=, !=, ~ (equivalent), x_alpha, X x I (product), S^1, sqrt(2), pi, f^-1.
+Write compactly, like a math answer sheet: keep every qualifier and every graded piece, but shorten the wording.
+- Use standard math symbols instead of words: ∀ ∃ ∈ ∉ ⊆ ⊇ ∪ ∩ ⋃ ⋂ ∅ ⇒ ⇔ → ↦ ≠ ≤ ≥ × ∘ ≅ ∼ ∖ ℝ ℕ ℤ, Greek letters, and subscripts written as x_α.
+- Use abbreviations: s.t., w/, i.e., iff, nbd, WLOG, resp.
+  Example: "for every alpha in A there exists gamma in A such that" -> "∀α∈A ∃γ∈A s.t."
+- No LaTeX, no Markdown, no Korean.
 
 If a problem is cut off or unreadable, set answer to "?" rather than guessing.
 If the photo has no problems, return an empty list.
@@ -431,6 +456,7 @@ PC.solve=callOpenAI;PC.layout=layout;PC.solvePhoto=solvePhoto;PC.store=()=>store
 $('solve').onclick=()=>{if(lastBlob)solvePhoto(lastBlob)};
 $('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
 $('model').value=localStorage.getItem(MODEL_KEY)||'';
+$('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);
 $('notes').value=localStorage.getItem(NOTES_KEY)||'';
 $('notes').onchange=()=>{const v=$('notes').value.trim();v?localStorage.setItem(NOTES_KEY,v):localStorage.removeItem(NOTES_KEY);$('solvemsg').textContent=v?'과목 메모 저장됨':'과목 메모 지움'};
 $('model').onchange=()=>{const v=$('model').value.trim();v?localStorage.setItem(MODEL_KEY,v):localStorage.removeItem(MODEL_KEY);$('solvemsg').textContent='모델: '+(v||DEFAULT_MODEL)};
