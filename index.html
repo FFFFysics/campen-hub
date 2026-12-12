@@ -26,7 +26,7 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;padding
 input[type=file]{display:none}
 [hidden]{display:none!important}
 #pages:empty,#log:empty{display:none}
-input[type=password],input[type=text]{font:inherit;width:100%;min-height:44px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=password],input[type=text],input[type=datetime-local]{font:inherit;width:100%;min-height:44px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #store{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 #store li{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:8px;padding:6px 8px}
 #store li{flex-wrap:wrap}
@@ -58,6 +58,17 @@ button.sub{background:#6b7a83}
 <img id="shot" alt="최근 사진" hidden>
 <p id="shotinfo"></p>
 <div class="row"><button id="save" disabled>사진 저장</button></div>
+</section>
+
+<section>
+<h2>2-1. 사진 폴더 지켜보기</h2>
+<p>정한 시각 이후에 고른 폴더에 새로 저장되는 사진을 하나씩 자동으로 풀고 펜으로 보냅니다. 폰 기본 카메라는 보통 <code>DCIM/Camera</code>, 스크린샷은 <code>Pictures/Screenshots</code>입니다.</p>
+<div class="row"><button id="wpick">폴더 고르기</button><button id="wstart" disabled>지켜보기 시작</button><button id="wstop" class="sub" disabled>멈추기</button></div>
+<p style="margin:8px 0 4px">이 시각 이후 사진만 풉니다:</p>
+<div class="row"><input id="wsince" type="datetime-local" step="1" style="flex:1"><button id="wnow" class="sub">지금으로</button></div>
+<p id="wmsg"></p>
+<p>안드로이드 Chrome은 이 화면이 열려 있을 때만 폴더를 봅니다. 카메라 앱으로 찍고 Chrome으로 돌아오면 그사이 찍은 사진을 찍은 순서대로 풉니다.</p>
+<div class="row" id="wfallback" hidden><label class="btn" for="wfiles">사진 여러 장 고르기</label><input id="wfiles" type="file" accept="image/*" multiple></div>
 </section>
 
 <section>
@@ -273,10 +284,10 @@ $('cam').onclick=async()=>{
     const s=stream.getVideoTracks()[0].getSettings();log('카메라 켜짐 '+s.width+'×'+s.height);
   }catch(e){log('카메라 실패: '+e.message)}
 };
-function showBlob(b,src){
+function showBlob(b,src,solve=$('auto').checked){
   lastBlob=b;const u=URL.createObjectURL(b);$('shot').src=u;$('shot').hidden=false;$('save').disabled=false;$('solve').disabled=false;
   $('shotinfo').textContent=new Date().toLocaleTimeString()+' '+src+' ('+Math.round(b.size/1024)+' KB)';
-  if($('auto').checked)solvePhoto(b);
+  if(solve)return solvePhoto(b);
 }
 async function capture(){
   if(!stream){log('카메라가 꺼져 있음 — "사진 고르기/찍기"로 찍어 주세요');navigator.vibrate?.(300);return}
@@ -401,7 +412,7 @@ const NOTES_KEY='campen.notes';
 const SCHEMA={type:'object',properties:{problems:{type:'array',items:{type:'object',properties:{no:{type:'string'},answer:{type:'string'}},required:['no','answer'],additionalProperties:false}}},required:['problems'],additionalProperties:false};
 /* 긴 변 2048px JPEG로 줄여 보냄 (전송량·비용 절감, API 이미지 한도 안) */
 async function toJpegB64(blob){
-  const bm=await createImageBitmap(blob),s=Math.min(1,2048/Math.max(bm.width,bm.height));
+  const bm=await createImageBitmap(blob).catch(()=>{throw Error('사진을 읽을 수 없음'+(/hei[cf]/i.test(blob.type+' '+(blob.name||''))?' (HEIC — 카메라 설정에서 저장 형식을 JPEG로 바꿔 주세요)':''))}),s=Math.min(1,2048/Math.max(bm.width,bm.height));
   const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
   c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close?.();
   const j=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
@@ -454,6 +465,92 @@ async function solvePhoto(blob){
 }
 PC.solve=callOpenAI;PC.layout=layout;PC.solvePhoto=solvePhoto;PC.store=()=>store;
 $('solve').onclick=()=>{if(lastBlob)solvePhoto(lastBlob)};
+
+/* ---------- 사진 폴더 지켜보기 (File System Access API, 읽기 전용) ---------- */
+const W_SINCE='campen.watch.since',W_ON='campen.watch.on',W_DONE='campen.watch.done',IMG=/\.(jpe?g|png|webp|heic|heif)$/i;
+let wDir=null,wTimer=0,wScanning=false,wWorking=false;
+const wSeen=new Map(),wQueue=[];
+let wDone=new Set((()=>{try{return JSON.parse(localStorage.getItem(W_DONE))||[]}catch(e){return []}})());
+const wMark=k=>{wDone.add(k);localStorage.setItem(W_DONE,JSON.stringify([...wDone].slice(-500)))};
+const wSince=()=>+localStorage.getItem(W_SINCE)||0;
+const localIso=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,19);
+function setSince(ms){localStorage.setItem(W_SINCE,String(ms));$('wsince').value=localIso(ms);wSeen.clear();wInfo()}
+function wInfo(extra){
+  const s=wSince();
+  $('wmsg').textContent=(wDir?'폴더: '+wDir.name:'폴더 없음')+(wTimer?' · 지켜보는 중':'')+(s?' · '+new Date(s).toLocaleString()+' 이후':'')
+    +(wQueue.length||wWorking?' · 풀 차례 '+(wQueue.length+(wWorking?1:0))+'장':'')+(extra?' — '+extra:'');
+}
+function kv(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('campen',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>rej(o.error);
+  o.onsuccess=()=>{const tx=o.result.transaction('kv',mode),r=fn(tx.objectStore('kv'));tx.oncomplete=()=>{o.result.close();res(r.result)};tx.onerror=()=>rej(tx.error)}})}
+/* 새 사진 찾기: 시작 시각 이후 + 크기가 두 번 연속 같고 2초 지난 파일만 (저장 중인 파일 방지) */
+async function wScan(){
+  if(!wDir||wScanning)return;wScanning=true;
+  try{
+    const since=wSince(),found=[];
+    for await(const [name,h] of wDir.entries()){
+      if(h.kind!=='file'||!IMG.test(name)||name.startsWith('.'))continue;
+      const old=wSeen.get(name);if(old&&old.state!=='wait')continue;
+      const f=await h.getFile();
+      if(f.lastModified<since){wSeen.set(name,{state:'old'});continue}
+      const key=name+'|'+f.lastModified;
+      if(wDone.has(key)){wSeen.set(name,{state:'done'});continue}
+      if(!old||old.size!==f.size||old.mod!==f.lastModified||Date.now()-f.lastModified<2000){wSeen.set(name,{state:'wait',size:f.size,mod:f.lastModified});continue}
+      wSeen.set(name,{state:'done'});wMark(key);found.push({name,f});
+    }
+    found.sort((a,b)=>a.f.lastModified-b.f.lastModified);
+    for(const x of found){wQueue.push(x);log('새 사진: '+x.name)}
+    if(found.length)navigator.vibrate?.(60);
+  }catch(e){
+    log('폴더 읽기 실패: '+e.message);
+    if(e.name==='NotAllowedError'||e.name==='NotFoundError'||e.name==='SecurityError'){wStop();wInfo('폴더 권한이 없어짐 — "지켜보기 시작"을 다시 눌러 주세요')}
+  }finally{wScanning=false}
+  wInfo();wRun();
+}
+/* 한 장씩 차례로: 풀고 → 번호별 저장 → 펜으로 */
+async function wRun(){
+  if(wWorking)return;wWorking=true;
+  try{while(wQueue.length){const {name,f}=wQueue.shift();wInfo(name+' 푸는 중');await showBlob(f,'폴더: '+name,true)}}
+  finally{wWorking=false;wInfo()}
+}
+async function wStart(){
+  if(!wDir)return;
+  try{if(await wDir.queryPermission({mode:'read'})!=='granted'&&await wDir.requestPermission({mode:'read'})!=='granted'){wInfo('폴더 읽기 허용이 필요합니다');return}}
+  catch(e){wInfo('권한 확인 실패: '+e.message);return}
+  if(!wSince())setSince(Date.now());
+  clearInterval(wTimer);wTimer=setInterval(()=>{if(!document.hidden)wScan()},3000);
+  localStorage.setItem(W_ON,'1');$('wstart').disabled=true;$('wstop').disabled=false;
+  log('폴더 지켜보기 시작: '+wDir.name);wScan();
+}
+function wStop(){clearInterval(wTimer);wTimer=0;localStorage.removeItem(W_ON);$('wstart').disabled=!wDir;$('wstop').disabled=true;wInfo()}
+$('wpick').onclick=async()=>{
+  try{
+    const h=await showDirectoryPicker({id:'campen-photos',mode:'read',startIn:'pictures'});
+    wStop();wDir=h;wSeen.clear();$('wstart').disabled=false;
+    try{await kv('readwrite',s=>s.put(h,'watchdir'))}catch(e){log('폴더 기억 실패 (다음에 다시 골라야 함): '+e.message)}
+    await wStart();
+  }catch(e){if(e.name!=='AbortError')wInfo('폴더 고르기 실패: '+e.message)}
+};
+$('wstart').onclick=wStart;
+$('wstop').onclick=()=>{wStop();log('폴더 지켜보기 멈춤')};
+$('wnow').onclick=()=>setSince(Date.now());
+$('wsince').onchange=()=>{const t=new Date($('wsince').value).getTime();if(t)setSince(t)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wTimer)wScan()});
+/* 폴더를 못 쓰는 브라우저: 여러 장 골라서 시각 이후 것만 차례로 */
+$('wfiles').onchange=e=>{
+  const s=wSince(),fs=[...e.target.files].filter(f=>f.lastModified>=s&&!wDone.has(f.name+'|'+f.lastModified)).sort((a,b)=>a.lastModified-b.lastModified);
+  for(const f of fs){wMark(f.name+'|'+f.lastModified);wQueue.push({name:f.name,f})}
+  log('고른 사진 '+e.target.files.length+'장 중 '+fs.length+'장을 풉니다 (시각 이전·이미 푼 사진 제외)');e.target.value='';wRun();
+};
+if(wSince())$('wsince').value=localIso(wSince());
+if(!('showDirectoryPicker' in window)){
+  $('wpick').disabled=true;$('wfallback').hidden=false;
+  $('wmsg').textContent='이 브라우저는 폴더 지켜보기를 못 합니다 (Chrome을 최신으로 업데이트해 보세요). 대신 아래에서 사진을 여러 장 고르면 시각 이후 것만 차례로 풉니다.';
+}else kv('readonly',s=>s.get('watchdir')).then(async h=>{
+  if(!h)return;wDir=h;$('wstart').disabled=false;
+  if(localStorage.getItem(W_ON)==='1'&&await h.queryPermission({mode:'read'})==='granted')wStart();
+  else wInfo(localStorage.getItem(W_ON)==='1'?'"지켜보기 시작"을 누르면 다시 이어서 봅니다':'');
+}).catch(()=>{});
+PC.watch={setDir:h=>{wDir=h;wSeen.clear();$('wstart').disabled=false},start:wStart,stop:wStop,scan:wScan,queue:()=>wQueue,since:setSince,done:()=>wDone};
 $('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
 $('model').value=localStorage.getItem(MODEL_KEY)||'';
 $('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);
