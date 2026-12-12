@@ -39,9 +39,10 @@ button.sub{background:#6b7a83}
 </style>
 </head>
 <body>
-<header><h1>CamPen 폰 허브</h1><div>펜 ↔ 블루투스 ↔ 이 폰 (카메라·답 입력)</div></header>
+<header><h1>CamPen 폰 허브</h1><div>펜 ↔ 블루투스 ↔ 이 폰 (카메라·답 입력) · 판 <span id="ver"></span></div></header>
 <main>
 <p id="support" class="warn" hidden></p>
+<p id="update" class="warn" hidden>새 판(<span id="newver"></span>)이 올라와 있습니다. 지금 화면은 예전 판입니다. <button id="reload">새로고침</button></p>
 
 <section>
 <h2>1. 펜 연결</h2>
@@ -94,7 +95,8 @@ button.sub{background:#6b7a83}
 <div class="row" style="margin-top:8px"><button id="keysave">키 저장</button><button id="keydel" class="sub">키 지우기</button>
 <label><input id="auto" type="checkbox" checked> 찍으면 자동으로 풀고 보내기</label></div>
 <p>키는 <b>이 폰의 브라우저 안에만</b> 저장되고, 사진과 함께 OpenAI 서버로만 갑니다. GitHub에는 올라가지 않습니다.</p>
-<div class="row"><button id="solve" disabled>지금 사진 풀기</button></div>
+<div class="row"><button id="solve" disabled>2번 칸 사진 다시 풀기</button></div>
+<p>새 사진·동영상은 이 버튼 없이 자동으로 풉니다. 이 버튼은 2번 칸에 보이는 사진을 한 번 더 풀 때만 씁니다 (요금이 다시 듭니다).</p>
 <p id="solvemsg"></p>
 </section>
 
@@ -700,6 +702,17 @@ $('keysave').onclick=()=>{const v=$('apikey').value.trim();if(!v||v.startsWith('
   if(!v.startsWith('sk-')){$('solvemsg').textContent='OpenAI 키는 sk- 로 시작합니다';return}
   localStorage.setItem(KEY_KEY,v);$('apikey').value='••••••••';$('solvemsg').textContent='키 저장됨 (이 폰에만)'};
 $('keydel').onclick=()=>{localStorage.removeItem(KEY_KEY);$('apikey').value='';$('solvemsg').textContent='키 지움'};
+
+/* ---------- 판 확인: 오래 열어 둔 화면이 예전 판이면 알려 줌 (10분마다, 화면으로 돌아올 때) ---------- */
+const HUB_VERSION='12-12 v7';$('ver').textContent=HUB_VERSION;let verAt=0;
+async function checkUpdate(){
+  if(Date.now()-verAt<60000)return;verAt=Date.now();
+  try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const HUB_VERSION='([^']+)'/);
+    if(m&&m[1]!==HUB_VERSION){$('newver').textContent=m[1];if($('update').hidden){$('update').hidden=false;log('새 판 '+m[1]+'이 올라와 있음 — 맨 위 "새로고침"을 눌러 주세요')}}}catch(e){}
+}
+$('reload').onclick=()=>location.reload();
+setInterval(checkUpdate,600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setTimeout(checkUpdate,3000);
+PC.checkUpdate=()=>{verAt=0;return checkUpdate()};
 
 if(!('bluetooth' in navigator)||!isSecureContext){
   $('support').hidden=false;
