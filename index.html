@@ -66,8 +66,9 @@ button.sub{background:#6b7a83}
 <div class="row"><button id="wpick">폴더 고르기</button><button id="wstart" disabled>지켜보기 시작</button><button id="wstop" class="sub" disabled>멈추기</button></div>
 <p style="margin:8px 0 4px">이 시각 이후 사진만 풉니다:</p>
 <div class="row"><input id="wsince" type="datetime-local" step="1" style="flex:1"><button id="wnow" class="sub">지금으로</button></div>
+<label><input id="keep" type="checkbox"> 계속 켜 두기 — 화면이 꺼지지 않게 하고, 카메라 앱 등 다른 앱을 쓰는 동안에도 계속 확인 (배터리를 더 씀)</label>
 <p id="wmsg"></p>
-<p>안드로이드 Chrome은 이 화면이 열려 있을 때만 폴더를 봅니다. 카메라 앱으로 찍고 Chrome으로 돌아오면 그사이 찍은 사진을 찍은 순서대로 풉니다.</p>
+<p>"계속 켜 두기"는 들리지 않는 소리를 틀어 Chrome이 이 페이지를 멈추지 않게 합니다. 알림창에 "CamPen 지켜보는 중"이 보이면 켜진 것이고, 거기서 일시정지(⏸)를 누르면 지켜보기가 멈추고 재생(▶)을 누르면 다시 시작합니다. 꺼져 있으면 이 화면이 열려 있을 때만 폴더를 보고, Chrome으로 돌아오면 그사이 사진을 찍은 순서대로 풉니다.</p>
 <div class="row" id="wfallback" hidden><label class="btn" for="wfiles">사진 여러 장 고르기</label><input id="wfiles" type="file" accept="image/*" multiple></div>
 </section>
 
@@ -517,11 +518,13 @@ async function wStart(){
   try{if(await wDir.queryPermission({mode:'read'})!=='granted'&&await wDir.requestPermission({mode:'read'})!=='granted'){wInfo('폴더 읽기 허용이 필요합니다');return}}
   catch(e){wInfo('권한 확인 실패: '+e.message);return}
   if(!wSince())setSince(Date.now());
-  clearInterval(wTimer);wTimer=setInterval(()=>{if(!document.hidden)wScan()},3000);
+  clearInterval(wTimer);wLast=Date.now();
+  wTimer=setInterval(()=>{const gap=Date.now()-wLast;wLast=Date.now();if(gap>30000)log('Chrome이 이 페이지를 약 '+Math.round(gap/1000)+'초 멈췄다가 다시 깨움');if(!document.hidden||keepOn())wScan()},3000);
+  keepStart();
   localStorage.setItem(W_ON,'1');$('wstart').disabled=true;$('wstop').disabled=false;
   log('폴더 지켜보기 시작: '+wDir.name);wScan();
 }
-function wStop(){clearInterval(wTimer);wTimer=0;localStorage.removeItem(W_ON);$('wstart').disabled=!wDir;$('wstop').disabled=true;wInfo()}
+function wStop(){clearInterval(wTimer);wTimer=0;keepStop();localStorage.removeItem(W_ON);$('wstart').disabled=!wDir;$('wstop').disabled=true;wInfo()}
 $('wpick').onclick=async()=>{
   try{
     const h=await showDirectoryPicker({id:'campen-photos',mode:'read',startIn:'pictures'});
@@ -530,11 +533,44 @@ $('wpick').onclick=async()=>{
     await wStart();
   }catch(e){if(e.name!=='AbortError')wInfo('폴더 고르기 실패: '+e.message)}
 };
-$('wstart').onclick=wStart;
+$('wstart').onclick=()=>wTimer?keepStart():wStart();
 $('wstop').onclick=()=>{wStop();log('폴더 지켜보기 멈춤')};
 $('wnow').onclick=()=>setSince(Date.now());
 $('wsince').onchange=()=>{const t=new Date($('wsince').value).getTime();if(t)setSince(t)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wTimer)wScan()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wTimer){wScan();keepLock();if(keepOn()&&keepAudio?.paused)keepStart()}});
+/* ---------- 계속 켜 두기: 화면 꺼짐 방지 + 들리지 않는 소리(15 Hz)로 Chrome이 뒤에서도 멈추지 않게 ---------- */
+const KEEP_KEY='campen.keep';let wLast=0,wLock=null,keepAudio=null;
+const keepOn=()=>$('keep').checked;
+function silentWav(){ /* 10초, 8 kHz, 16비트: 15 Hz 사인파(-50 dBFS) — 사람 귀와 폰 스피커로는 안 들림 */
+  const sr=8000,n=sr*10,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(100*Math.sin(2*Math.PI*15*i/sr)),true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+async function keepLock(){
+  if(!keepOn()||!wTimer||document.hidden||wLock||!navigator.wakeLock)return;
+  try{wLock=await navigator.wakeLock.request('screen');wLock.addEventListener('release',()=>{wLock=null})}catch(e){}
+}
+async function keepStart(){
+  if(!keepOn()||!wTimer)return;
+  keepLock();
+  if(!keepAudio){keepAudio=new Audio(silentWav());keepAudio.loop=true;keepAudio.preload='auto';
+    keepAudio.onpause=()=>{if(keepOn()&&wTimer)log('계속 켜 두기 소리가 멈춤 (다른 앱이 소리를 가져감) — 이 화면으로 돌아오면 다시 켬')}}
+  try{
+    await keepAudio.play();
+    if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:'CamPen 지켜보는 중',artist:'사진 폴더 → 풀이 → 펜'});
+      navigator.mediaSession.setActionHandler?.('pause',()=>{wStop();navigator.mediaSession.playbackState='paused';log('알림창에서 지켜보기 멈춤')});
+      navigator.mediaSession.setActionHandler?.('play',()=>{log('알림창에서 지켜보기 다시 시작');wStart()});
+      navigator.mediaSession.playbackState='playing'}
+    $('wstart').disabled=true;log('계속 켜 두기: 켜짐');
+  }catch(e){wInfo('계속 켜 두기를 켜려면 "지켜보기 시작"을 한 번 눌러 주세요 (소리 재생은 화면을 눌러야 시작됨)');$('wstart').disabled=false}
+}
+function keepStop(){keepAudio?.pause();wLock?.release().catch(()=>{});wLock=null}
+$('keep').checked=localStorage.getItem(KEEP_KEY)!=='0';
+$('keep').onchange=()=>{localStorage.setItem(KEEP_KEY,keepOn()?'1':'0');if(keepOn())keepStart();else{keepStop();log('계속 켜 두기: 꺼짐')}};
+document.addEventListener('freeze',()=>{localStorage.setItem('campen.frozenAt',String(Date.now()))});
+document.addEventListener('resume',()=>{const t=+localStorage.getItem('campen.frozenAt');if(t)log('Chrome이 이 페이지를 '+Math.round((Date.now()-t)/1000)+'초 얼려 두었음 (그동안은 확인 못 함)')});
 /* 폴더를 못 쓰는 브라우저: 여러 장 골라서 시각 이후 것만 차례로 */
 $('wfiles').onchange=e=>{
   const s=wSince(),fs=[...e.target.files].filter(f=>f.lastModified>=s&&!wDone.has(f.name+'|'+f.lastModified)).sort((a,b)=>a.lastModified-b.lastModified);
@@ -550,7 +586,7 @@ if(!('showDirectoryPicker' in window)){
   if(localStorage.getItem(W_ON)==='1'&&await h.queryPermission({mode:'read'})==='granted')wStart();
   else wInfo(localStorage.getItem(W_ON)==='1'?'"지켜보기 시작"을 누르면 다시 이어서 봅니다':'');
 }).catch(()=>{});
-PC.watch={setDir:h=>{wDir=h;wSeen.clear();$('wstart').disabled=false},start:wStart,stop:wStop,scan:wScan,queue:()=>wQueue,since:setSince,done:()=>wDone};
+PC.watch={keep:()=>({audio:keepAudio&&!keepAudio.paused,lock:!!wLock}),setDir:h=>{wDir=h;wSeen.clear();$('wstart').disabled=false},start:wStart,stop:wStop,scan:wScan,queue:()=>wQueue,since:setSince,done:()=>wDone};
 $('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
 $('model').value=localStorage.getItem(MODEL_KEY)||'';
 $('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);
