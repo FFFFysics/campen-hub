@@ -102,6 +102,7 @@ button.sub{background:#6b7a83}
 
 <section>
 <h2>5. 번호별 답</h2>
+<label><input id="abbr" type="checkbox"> 펜에는 약어로 더 줄여 보내기 (with→w/, and→&amp;, such that→s.t., for every→∀, Hence→⇒, the·an 생략 …). 폰에 저장된 답은 그대로입니다.</label>
 <p>펜에서는 번호마다 새 쪽에서 시작합니다 (예: <code>3) x = 2 or</code>). PAGE 버튼으로 넘기면 끝에서 처음으로 돌아갑니다.</p>
 <ul id="store"></ul>
 <p id="storemsg"></p>
@@ -157,17 +158,30 @@ class Assembler{
 }
 
 /* Same rules as hub pencam/text.py: strict ASCII, 12-char pages, max 64 pages / 1024 bytes */
-const SUBS={'∀':'all ','∃':'ex ','∄':'no ','∈':' in ','∉':' !in ','∋':' has ','⊆':' sub ','⊂':' sub ','⊊':' psub ','⊇':' sup ','⊃':' sup ','∪':' U ','∩':' cap ','⋃':'U','⋂':'cap','∅':'{}','⇒':' => ','⟹':' => ','⇐':' <== ','⇔':' <=> ','⟺':' <=> ','→':' -> ','⟶':' -> ','↦':' |-> ','←':' <- ','∘':' o ','≅':' ~= ','≃':' ~= ','∼':'~','≡':' == ','∖':'\\','∧':' & ','∨':' or ','¬':'!','∎':'[]','■':'[]','□':'[]','∂':'d','∫':'int ','∑':'sum ','∏':'prod ','‖':'||','⟨':'<','⟩':'>','′':"'",'ℝ':'R','ℕ':'N','ℤ':'Z','ℚ':'Q','ℂ':'C','φ':'phi','ϕ':'phi','τ':'tau','σ':'sigma','ε':'eps','ϵ':'eps','δ':'delta','Σ':'Sigma','ψ':'psi','η':'eta','κ':'kappa','ξ':'xi','χ':'chi','ν':'nu','ζ':'zeta','Γ':'Gamma','Φ':'Phi','Λ':'Lambda','Π':'Pi','Ψ':'Psi','π':'pi','θ':'theta','α':'alpha','β':'beta','γ':'gamma','Δ':'Delta','μ':'mu','ρ':'rho','λ':'lambda','ω':'omega','Ω':'Ohm','×':' x ','÷':'/','−':'-','–':'-','—':'-','≤':'<=','≥':'>=','≠':'!=','≈':'~','∞':'inf','ᵢ':'_i','“':'"','”':'"','‘':"'",'’':"'",'…':'...',' ':' '};
+const SUBS={'∀':'all ','∃':'ex ','∄':'no ','∈':' in ','∉':' !in ','∋':' has ','⊆':' sub ','⊂':' sub ','⊊':' psub ','⊇':' sup ','⊃':' sup ','∪':' U ','∩':' cap ','⋃':'U','⋂':'cap','∅':'{}','⇒':' => ','⟹':' => ','⇐':' <== ','⇔':' <=> ','⟺':' <=> ','→':' -> ','⟶':' -> ','↦':' |-> ','←':' <- ','∘':' o ','≅':' ~= ','≃':' ~= ','∼':'~','≡':' == ','∖':'\\','∧':' & ','∨':' or ','¬':'!','∎':'[]','■':'[]','□':'[]','∂':'d','∫':'int ','∑':'sum ','∏':'prod ','‖':'||','⟨':'<','⟩':'>','′':"'",'ℝ':'R','ℕ':'N','ℤ':'Z','ℚ':'Q','ℂ':'C','φ':'phi','ϕ':'phi','τ':'tau','σ':'sigma','ε':'eps','ϵ':'eps','δ':'delta','Σ':'Sigma','ψ':'psi','η':'eta','κ':'kappa','ξ':'xi','χ':'chi','ν':'nu','ζ':'zeta','Γ':'Gamma','Φ':'Phi','Λ':'Lambda','Π':'Pi','Ψ':'Psi','π':'pi','θ':'theta','α':'alpha','β':'beta','γ':'gamma','Δ':'Delta','μ':'mu','ρ':'rho','λ':'lambda','ω':'omega','Ω':'Omega','Θ':'Theta','Ξ':'Xi','Υ':'Upsilon','ι':'iota','υ':'upsilon','ο':'o','±':'+-','↔':' <-> ','⟷':' <-> ','⊄':' !sub ','⊈':' !sub ','⊋':' psup ','⊥':'_|_','⊤':'T','⊕':'(+)','⊗':'(x)','∇':'grad ','≪':'<<','≫':'>>','⋯':'...','⋮':':','∓':'-+','∴':'so ','∵':'as ','ℵ':'aleph','∤':'!|','≺':'<','≻':'>','≼':'<=','≽':'>=','⪯':'<=','⪰':'>=','≁':'!~','∌':' !has ','∁':'compl ','↠':' ->> ','↣':' >-> ','×':' x ','÷':'/','−':'-','–':'-','—':'-','≤':'<=','≥':'>=','≠':'!=','≈':'~','∞':'inf','ᵢ':'_i','“':'"','”':'"','‘':"'",'’':"'",'…':'...',' ':' '};
 const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺',SUB='₀₁₂₃₄₅₆₇₈₉₋₊',PLAIN='0123456789-+';
 /* 펜 펌웨어 09.2 글꼴: 아래 글자는 바이트 128부터 차례로. 09.1 펜은 ASCII만 받음 */
 const GLYPHS='∀∃∈∉⊆⊂⊇∪∩∅⇒⇔→↦≠≤≥≅∘×αβγδεφπστλμωθρηκξψΓΔΣΦΩℝℕℤℚ∞∂√∫∎←∋≈±·°¬∧∨',GMAP=Object.fromEntries([...GLYPHS].map((c,i)=>[c,128+i]));
 let penGlyphs=localStorage.getItem('campen.glyphs')!=='0';
 const keepG=ch=>penGlyphs&&GMAP[ch]!==undefined;
 function penBytes(str){return Uint8Array.from([...str].map(ch=>GMAP[ch]??ch.charCodeAt(0)))}
+/* 펜 글꼴에 없는 비슷한 글자 → 펜 글자, 윗·아래첨자 → ^2 _0 (여러 글자면 ^(12)), 윗줄(닫힘) Ā → cl(A) */
+const LOOK={'Ø':'∅','ø':'∅','⌀':'∅','∆':'Δ','µ':'μ','ϵ':'ε','ϕ':'φ','ϑ':'θ','ϱ':'ρ','ς':'σ','∊':'∈','⩽':'≤','≦':'≤','⩾':'≥','≧':'≥','⟹':'⇒','⟺':'⇔','⟶':'→','⟼':'↦','⟵':'←','↪':'→','∙':'·','⋅':'·','∶':':','∣':'|','″':"''",'∗':'*','⁄':'/','≔':':=','ℓ':'l'};
+const SUPS={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-','⁺':'+','ⁿ':'n','ⁱ':'i'};
+const SUBSC={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','₋':'-','₊':'+','ₐ':'a','ₑ':'e','ₒ':'o','ₓ':'x','ₕ':'h','ₖ':'k','ₗ':'l','ₘ':'m','ₙ':'n','ₚ':'p','ₛ':'s','ₜ':'t','ᵢ':'i','ⱼ':'j'};
+const SUP_RE=new RegExp('['+Object.keys(SUPS).join('')+']+','g'),SUB_RE=new RegExp('['+Object.keys(SUBSC).join('')+']+','g');
+const scr=(m,map,p)=>{const x=[...m].map(c=>map[c]).join('');return p+(x.length>1?'('+x+')':x)};
+function canon(t){
+  t=String(t).replace(/\p{L}[̄̅]|[ĀāĒēĪīŌōŪūȲȳ]/gu,m=>'cl('+m.normalize('NFD')[0]+')');
+  t=t.replace(SUP_RE,m=>scr(m,SUPS,'^')).replace(SUB_RE,m=>scr(m,SUBSC,'_'));
+  return [...t].map(c=>LOOK[c]??c).join('');
+}
+/* 표에 없는 글자: 호환 분해(𝒫→P, ℬ→B, ﬁ→fi, é→e)로 펜에 쓸 수 있게 되면 그것으로 */
+function nfkd(ch){const n=ch.normalize('NFKD').replace(/\p{M}/gu,'').replace(/⁄/g,'/');return n&&n!==ch&&[...n].every(c=>{const o=c.codePointAt(0);return (o>=32&&o<=126)||keepG(c)})?n:null}
+const penChar=ch=>keepG(ch)?ch:(SUBS[ch]??nfkd(ch)??ch);
 function toAscii(t){
-  t=t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>PLAIN[SUP.indexOf(c)]).join('')+')');
-  t=t.replace(/[₀₁₂₃₄₅₆₇₈₉₋₊]+/g,m=>'_('+[...m].map(c=>PLAIN[SUB.indexOf(c)]).join('')+')');
-  const c=[...t].map(ch=>keepG(ch)?ch:(SUBS[ch]??ch)).join('');
+  t=canon(t);
+  const c=[...t].map(penChar).join('');
   const bad=[...new Set([...c].filter(ch=>{const o=ch.codePointAt(0);return (o>126||o<32)&&!'\n\r\t'.includes(ch)&&!keepG(ch)}))];
   if(bad.length)throw Error('지원하지 않는 글자: '+bad.join(' ')+' (영어·숫자·ASCII 기호로 바꿔 주세요)');
   return c.split(/\s+/).filter(Boolean).join(' ');
@@ -317,16 +331,29 @@ let store=loadStore();
 const saveStore=()=>localStorage.setItem(STORE_KEY,JSON.stringify(store));
 const byNo=(a,b)=>a.localeCompare(b,'en',{numeric:true});
 /* 펜에 못 쓰는 글자는 바꾸고, 남는 것은 ? 로 */
-function safeAscii(t){t=String(t).replace(/[∙⋅]/g,'·');if(!penGlyphs)t=t.replace(/√/g,'sqrt').replace(/·/g,'*').replace(/°/g,'deg');try{return toAscii(t)}catch(e){
-  t=t.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g,m=>'^('+[...m].map(c=>PLAIN[SUP.indexOf(c)]).join('')+')').replace(/[₀₁₂₃₄₅₆₇₈₉₋₊]+/g,m=>'_('+[...m].map(c=>PLAIN[SUB.indexOf(c)]).join('')+')');
-  return [...t].map(ch=>keepG(ch)?ch:(SUBS[ch]??ch)).map(ch=>{const o=ch.codePointAt(0);return keepG(ch)?ch:o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
+function safeAscii(t){t=canon(t);if(!penGlyphs)t=t.replace(/√/g,'sqrt').replace(/·/g,'*').replace(/°/g,'deg');try{return toAscii(t)}catch(e){
+  t=canon(t);
+  return [...t].map(penChar).map(ch=>{const o=ch.codePointAt(0);return keepG(ch)?ch:o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
+/* 펜에만: 흔한 말을 약어·기호로 (폰에 저장된 답은 그대로). 위에서부터 차례로 바꿈 */
+const ABBR=[[/\bwithout loss of generality\b/gi,'WLOG'],[/\bif and only if\b/gi,'iff'],[/\bwith respect to\b/gi,'wrt'],[/\bsuch that\b/gi,'s.t.'],
+  [/\bthere (?:is|are|exists?) no\b/gi,'no'],[/\bthere exists?\b/gi,'∃'],[/\bfor (?:all|every|each|any)\b/gi,'∀'],
+  [/\bis (?:an? )?(?:element|member) of\b|\bbelongs to\b|\blies in\b/gi,'∈'],[/\bis (?:a )?subset of\b/gi,'⊆'],[/\bis homeomorphic to\b/gi,'≅'],
+  [/\bis not equal to\b/gi,'≠'],[/\b(?:is equal to|equals)\b/gi,'='],[/\bat most\b/gi,'≤'],[/\bat least\b/gi,'≥'],[/\bimpl(?:y|ies)\b/gi,'⇒'],
+  [/\b(?:Hence|Thus|Therefore|So),?(?=\s)/g,'⇒'],[/\bcontains\b/gi,'∋'],
+  [/\bneighbou?rhoods\b/gi,'nbds'],[/\bneighbou?rhood\b/gi,'nbd'],[/\brespectively\b/gi,'resp.'],[/\bfor example\b/gi,'e.g.'],[/\b(?:that is|in other words),/gi,'i.e.,'],
+  [/\bwithout\b/gi,'w/o'],[/\bwith\b/gi,'w/'],[/\band\b/gi,'&'],
+  [/\bcontinuous\b/gi,'cts'],[/\bhomeomorphism\b/gi,'homeo'],[/\bcompact\b/gi,'cpt'],[/\btopological space\b/gi,'top. sp.'],[/\btopology\b/gi,'top.'],
+  [/\bdefinition\b/gi,'def'],[/\btheorem\b/gi,'thm'],[/\bfunctions?\b/gi,'fn'],[/\bsequences?\b/gi,'seq'],[/\bequivalence\b/gi,'equiv.'],[/\b(?:because|since)\b/gi,m=>/^[BS]/.test(m)?'As':'as'],
+  [/\b(?:the|an)\b ?/gi,'']];
+let penAbbr=localStorage.getItem('campen.abbr')!=='0';
+const penShort=t=>penAbbr?ABBR.reduce((x,[re,to])=>x.replace(re,to),String(t)).replace(/([^.])\.\.(?!\.)/g,'$1.'):String(t);
 const cleanNo=n=>safeAscii(String(n)).replace(/\s/g,'').slice(0,8)||'?';
 /* 번호마다 새 쪽에서 시작: "3) 답…". 펜 한 번에 64쪽·1024바이트.
    한 번호가 넘치면 여러 묶음으로 나누고, 묶음 첫 쪽에 "[3] 2/3" 같은 머리쪽을 붙임 */
 const label=no=>/[)\]]$/.test(no)?no:no+')';
 const fits=p=>p.length<=64&&penBytes(p.join('\n')).length<=1024;
 function chunksOf(no){
-  const body=wrap(safeAscii(label(no)+' '+store[no].answer),12);
+  const body=wrap(safeAscii(label(no)+' '+penShort(store[no].answer)),12);
   if(fits(body))return [body];
   const parts=[];let cur=[];
   for(const pg of body){if(!fits([`[${no}] 99/99`.slice(0,12),...cur,pg])){parts.push(cur);cur=[]}cur.push(pg)}
@@ -409,8 +436,9 @@ Numbering: "no" is the problem number as printed. Each lettered part is its own 
 
 Write compactly, like a math answer sheet: keep every qualifier and every graded piece, but shorten the wording.
 - Use standard math symbols instead of words: ∀ ∃ ∈ ∉ ⊆ ⊇ ∪ ∩ ⋃ ⋂ ∅ ⇒ ⇔ → ↦ ≠ ≤ ≥ × ∘ ≅ ∼ ∖ ℝ ℕ ℤ, Greek letters, and subscripts written as x_α.
-- Use abbreviations: s.t., w/, i.e., iff, nbd, WLOG, resp.
+- Use standard abbreviations: s.t., w/, w/o, i.e., e.g., iff, nbd, WLOG, resp., wrt, cts, def., thm.
   Example: "for every alpha in A there exists gamma in A such that" -> "∀α∈A ∃γ∈A s.t."
+- Power set: write P(X), not a script letter. Closure: cl(A). Interior: int(A).
 - No LaTeX, no Markdown, no Korean.
 
 If a problem is cut off or unreadable, set answer to "?" rather than guessing.
@@ -694,6 +722,7 @@ if(!('showDirectoryPicker' in window)){
 PC.watch={keep:()=>({audio:keepAudio&&!keepAudio.paused,lock:!!wLock}),setDir:h=>{wDirs=[h];wSeen.clear();wList()},setDirs:a=>{wDirs=a;wSeen.clear();wList()},dirs:()=>wDirs,later:()=>wLater,frames:videoFrames,start:wStart,stop:wStop,scan:wScan,queue:()=>wQueue,since:setSince,done:()=>wDone};
 $('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
 $('model').value=localStorage.getItem(MODEL_KEY)||'';
+$('abbr').checked=penAbbr;$('abbr').onchange=()=>{penAbbr=$('abbr').checked;localStorage.setItem('campen.abbr',penAbbr?'1':'0');renderStore()};
 $('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);
 $('notes').value=localStorage.getItem(NOTES_KEY)||'';
 $('notes').onchange=()=>{const v=$('notes').value.trim();v?localStorage.setItem(NOTES_KEY,v):localStorage.removeItem(NOTES_KEY);$('solvemsg').textContent=v?'과목 메모 저장됨':'과목 메모 지움'};
@@ -704,7 +733,7 @@ $('keysave').onclick=()=>{const v=$('apikey').value.trim();if(!v||v.startsWith('
 $('keydel').onclick=()=>{localStorage.removeItem(KEY_KEY);$('apikey').value='';$('solvemsg').textContent='키 지움'};
 
 /* ---------- 판 확인: 오래 열어 둔 화면이 예전 판이면 알려 줌 (10분마다, 화면으로 돌아올 때) ---------- */
-const HUB_VERSION='12-12 v7';$('ver').textContent=HUB_VERSION;let verAt=0;
+const HUB_VERSION='12-12 v8';$('ver').textContent=HUB_VERSION;let verAt=0;
 async function checkUpdate(){
   if(Date.now()-verAt<60000)return;verAt=Date.now();
   try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const HUB_VERSION='([^']+)'/);
@@ -712,7 +741,7 @@ async function checkUpdate(){
 }
 $('reload').onclick=()=>location.reload();
 setInterval(checkUpdate,600000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setTimeout(checkUpdate,3000);
-PC.checkUpdate=()=>{verAt=0;return checkUpdate()};
+PC.pen=t=>wrap(safeAscii(penShort(t)),12);PC.abbr=on=>{penAbbr=on};PC.checkUpdate=()=>{verAt=0;return checkUpdate()};
 
 if(!('bluetooth' in navigator)||!isSecureContext){
   $('support').hidden=false;
