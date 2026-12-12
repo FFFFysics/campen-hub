@@ -48,15 +48,17 @@ button.sub{background:#6b7a83}
 <h2>1. 펜 연결</h2>
 <div class="row"><button id="connect">펜 찾아 연결</button><button id="disconnect" disabled>연결 끊기</button></div>
 <p>상태: <span id="state">연결 안 됨</span></p>
-<label><input id="glyphs" type="checkbox"> 펜 펌웨어 09.2 (∀ ∃ ∈ ⊆ ⇒ α 같은 수학 기호를 펜에 그대로 표시)</label>
-<p>09.1 펜이면 기호를 거부하므로, 그때는 자동으로 끄고 영문(all, ex, in …)으로 다시 보냅니다.</p>
+<label><input id="glyphs" type="checkbox"> 펜 펌웨어 09.2 이상 (∀ ∃ ∈ ⊆ ⇒ α 같은 수학 기호를 펜에 그대로 표시, 09.3은 ∴ ∵ 도)</label>
+<p>09.1 펜이면 기호를 거부하므로, 그때는 자동으로 끄고 영문(all, ex, in …)으로 다시 보냅니다. 09.2 펜이면 ∴ ∵ 만 so, as 로 바꿔 다시 보냅니다. 펜을 새 펌웨어로 바꾸면 이 체크를 껐다 켜 주세요.</p>
 <p>처음 한 번은 펜의 두 버튼을 누른 채 켜서(60초 페어링 창) 연결하고, 폰에 뜨는 "페어링" 창을 허용합니다.</p>
+<p><b>펜 펌웨어 09.3</b>: 페어링은 이 화면 말고 <b>폰 설정 → 블루투스 → 새 기기</b>에서 PenCam을 고릅니다 (펜은 두 버튼을 누른 채 켜서 60초 페어링 창). 그 뒤 여기서 "펜 찾아 연결"을 누릅니다. 목록에 펜이 안 보이면 펜의 PAGE 버튼을 한 번 누르고 1분 안에 다시 누르세요.</p>
 </section>
 
 <section>
 <h2>2. 카메라</h2>
 <div class="row"><button id="cam">카메라 켜기</button><label class="btn" for="file">사진 고르기/찍기</label><input id="file" type="file" accept="image/*" capture="environment"></div>
 <p>카메라를 켜 두면 펜의 촬영 버튼을 누를 때 자동으로 한 장 찍힙니다.</p>
+<p><b>펜 펌웨어 09.3</b>이면 촬영 버튼이 앞에 켜진 <b>카메라 앱</b>의 셔터(볼륨 올림 키)도 누릅니다. 사진 모드는 한 장, <b>동영상 모드는 한 번 눌러 녹화 시작, 다시 눌러 끝</b>. 찍힌 사진·동영상은 2-1 폴더 지켜보기가 풉니다. 이 화면이 뒤에 있을 때는 이 화면 카메라로 따로 찍지 않습니다. 카메라 앱 설정에서 볼륨 키를 "사진 촬영 또는 동영상 녹화"(삼성) / "셔터"(픽셀)로 둡니다.</p>
 <video id="video" playsinline muted hidden></video>
 <img id="shot" alt="최근 사진" hidden>
 <p id="shotinfo"></p>
@@ -109,7 +111,7 @@ button.sub{background:#6b7a83}
 
 <section>
 <h2>5. 번호별 답</h2>
-<label><input id="abbr" type="checkbox"> 펜에는 약어로 더 줄여 보내기 (with→w/, and→&amp;, such that→s.t., for every→∀, Hence→⇒, the·an 생략 …). 폰에 저장된 답은 그대로입니다.</label>
+<label><input id="abbr" type="checkbox"> 펜에는 약어로 더 줄여 보내기 (with→w/, and→&amp;, such that→s.t., for every→∀, therefore·hence·thus→∴, because·since→∵, implies→⇒, iff→⇔, converges to→→, the·an 생략 …). 폰에 저장된 답은 그대로입니다.</label>
 <p>펜에서는 번호마다 새 쪽에서 시작합니다 (예: <code>3) x = 2 or</code>). PAGE 버튼으로 넘기면 끝에서 처음으로 돌아갑니다.</p>
 <ul id="store"></ul>
 <p id="storemsg"></p>
@@ -167,10 +169,10 @@ class Assembler{
 /* Same rules as hub pencam/text.py: strict ASCII, 12-char pages, max 64 pages / 1024 bytes */
 const SUBS={'∀':'all ','∃':'ex ','∄':'no ','∈':' in ','∉':' !in ','∋':' has ','⊆':' sub ','⊂':' sub ','⊊':' psub ','⊇':' sup ','⊃':' sup ','∪':' U ','∩':' cap ','⋃':'U','⋂':'cap','∅':'{}','⇒':' => ','⟹':' => ','⇐':' <== ','⇔':' <=> ','⟺':' <=> ','→':' -> ','⟶':' -> ','↦':' |-> ','←':' <- ','∘':' o ','≅':' ~= ','≃':' ~= ','∼':'~','≡':' == ','∖':'\\','∧':' & ','∨':' or ','¬':'!','∎':'[]','■':'[]','□':'[]','∂':'d','∫':'int ','∑':'sum ','∏':'prod ','‖':'||','⟨':'<','⟩':'>','′':"'",'ℝ':'R','ℕ':'N','ℤ':'Z','ℚ':'Q','ℂ':'C','φ':'phi','ϕ':'phi','τ':'tau','σ':'sigma','ε':'eps','ϵ':'eps','δ':'delta','Σ':'Sigma','ψ':'psi','η':'eta','κ':'kappa','ξ':'xi','χ':'chi','ν':'nu','ζ':'zeta','Γ':'Gamma','Φ':'Phi','Λ':'Lambda','Π':'Pi','Ψ':'Psi','π':'pi','θ':'theta','α':'alpha','β':'beta','γ':'gamma','Δ':'Delta','μ':'mu','ρ':'rho','λ':'lambda','ω':'omega','Ω':'Omega','Θ':'Theta','Ξ':'Xi','Υ':'Upsilon','ι':'iota','υ':'upsilon','ο':'o','±':'+-','↔':' <-> ','⟷':' <-> ','⊄':' !sub ','⊈':' !sub ','⊋':' psup ','⊥':'_|_','⊤':'T','⊕':'(+)','⊗':'(x)','∇':'grad ','≪':'<<','≫':'>>','⋯':'...','⋮':':','∓':'-+','∴':'so ','∵':'as ','ℵ':'aleph','∤':'!|','≺':'<','≻':'>','≼':'<=','≽':'>=','⪯':'<=','⪰':'>=','≁':'!~','∌':' !has ','∁':'compl ','↠':' ->> ','↣':' >-> ','×':' x ','÷':'/','−':'-','–':'-','—':'-','≤':'<=','≥':'>=','≠':'!=','≈':'~','∞':'inf','ᵢ':'_i','“':'"','”':'"','‘':"'",'’':"'",'…':'...',' ':' '};
 const SUP='⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺',SUB='₀₁₂₃₄₅₆₇₈₉₋₊',PLAIN='0123456789-+';
-/* 펜 펌웨어 09.2 글꼴: 아래 글자는 바이트 128부터 차례로. 09.1 펜은 ASCII만 받음 */
-const GLYPHS='∀∃∈∉⊆⊂⊇∪∩∅⇒⇔→↦≠≤≥≅∘×αβγδεφπστλμωθρηκξψΓΔΣΦΩℝℕℤℚ∞∂√∫∎←∋≈±·°¬∧∨',GMAP=Object.fromEntries([...GLYPHS].map((c,i)=>[c,128+i]));
-let penGlyphs=localStorage.getItem('campen.glyphs')!=='0';
-const keepG=ch=>penGlyphs&&GMAP[ch]!==undefined;
+/* 펜 펌웨어 글꼴: 아래 글자는 바이트 128부터 차례로. 09.2는 128~188, 09.3은 ∴ ∵(189, 190)까지. 09.1 펜은 ASCII만 받음 */
+const G93='∴∵',GLYPHS='∀∃∈∉⊆⊂⊇∪∩∅⇒⇔→↦≠≤≥≅∘×αβγδεφπστλμωθρηκξψΓΔΣΦΩℝℕℤℚ∞∂√∫∎←∋≈±·°¬∧∨'+G93,GMAP=Object.fromEntries([...GLYPHS].map((c,i)=>[c,128+i]));
+let penGlyphs=localStorage.getItem('campen.glyphs')!=='0',pen93=localStorage.getItem('campen.glyphs93')!=='0';
+const keepG=ch=>penGlyphs&&GMAP[ch]!==undefined&&(pen93||!G93.includes(ch));
 function penBytes(str){return Uint8Array.from([...str].map(ch=>GMAP[ch]??ch.charCodeAt(0)))}
 /* 펜 글꼴에 없는 비슷한 글자 → 펜 글자, 윗·아래첨자 → ^2 _0 (여러 글자면 ^(12)), 윗줄(닫힘) Ā → cl(A) */
 const LOOK={'Ø':'∅','ø':'∅','⌀':'∅','∆':'Δ','µ':'μ','ϵ':'ε','ϕ':'φ','ϑ':'θ','ϱ':'ρ','ς':'σ','∊':'∈','⩽':'≤','≦':'≤','⩾':'≥','≧':'≥','⟹':'⇒','⟺':'⇔','⟶':'→','⟼':'↦','⟵':'←','↪':'→','∙':'·','⋅':'·','∶':':','∣':'|','″':"''",'∗':'*','⁄':'/','≔':':=','ℓ':'l'};
@@ -235,9 +237,11 @@ function onNotify(e){
   if(m.kind===K.CAPTURE&&m.body.length===4){
     const nonce=new DataView(m.body.buffer).getUint32(0,true),key=nonce.toString(16)+':'+m.seq;
     const repeat=seen.has(key);seen.add(key);
-    const status=repeat?0:(busy?1:0);
+    /* 이 화면이 뒤에 있으면 앞의 카메라 앱이 찍음 (09.3 펜은 볼륨 키로 셔터를 누름). 이 화면 카메라는 그때 못 쓰므로 찍지 않고 '바쁨'으로 답함 */
+    const behind=!repeat&&document.hidden;
+    const status=repeat?0:(busy||behind?1:0);
     writeFrames(encode(K.ACK,m.seq,Uint8Array.of(status))).catch(err=>log('촬영 ACK 실패: '+err.message));
-    log('펜 촬영 요청 seq '+m.seq+(repeat?' (재전송, 다시 찍지 않음)':status?' → 바쁨':' → 접수'));
+    log('펜 촬영 요청 seq '+m.seq+(repeat?' (재전송, 다시 찍지 않음)':behind?' → 이 화면이 뒤에 있어 찍지 않음 (카메라 앱이 찍고 2-1이 풂)':status?' → 바쁨':' → 접수'));
     if(!repeat&&!status)capture();
     return;
   }
@@ -295,9 +299,10 @@ $('answer').oninput=()=>{
 $('send').onclick=async()=>{
   if(!pageCache)return;$('send').disabled=true;
   try{
-    try{await sendText(pageCache)}
-    catch(e){if(!(e.rejected&&penGlyphs&&hasGlyph(pageCache)))throw e;
-      log('펜이 수학 기호를 거부함 (09.1 펌웨어로 보임) — 영문 변환으로 다시 보냄');setGlyphs(false);if(!pageCache)throw Error('영문으로 바꿀 수 없는 글자가 있음');await sendText(pageCache)}
+    for(let k=0;;k++){
+      try{await sendText(pageCache);break}
+      catch(e){if(!(e.rejected&&k<2&&downgrade(pageCache)))throw e;if(!pageCache)throw Error('바꿀 수 없는 글자가 있음')}
+    }
     log('펜이 답을 받음 ('+pageCache.length+'쪽)');$('textmsg').textContent='보냄 ✓'}
   catch(e){log('보내기 실패: '+e.message);$('textmsg').textContent='실패: '+e.message}
   finally{setState($('state').textContent)}
@@ -342,15 +347,16 @@ function safeAscii(t){t=canon(t);if(!penGlyphs)t=t.replace(/√/g,'sqrt').replac
   t=canon(t);
   return [...t].map(penChar).map(ch=>{const o=ch.codePointAt(0);return keepG(ch)?ch:o>126||(o<32&&!'\n\r\t'.includes(ch))?'?':ch}).join('').split(/\s+/).filter(Boolean).join(' ')}}
 /* 펜에만: 흔한 말을 약어·기호로 (폰에 저장된 답은 그대로). 위에서부터 차례로 바꿈 */
-const ABBR=[[/\bwithout loss of generality\b/gi,'WLOG'],[/\bif and only if\b/gi,'iff'],[/\bwith respect to\b/gi,'wrt'],[/\bsuch that\b/gi,'s.t.'],
+const ABBR=[[/\bwithout loss of generality\b/gi,'WLOG'],[/\b(?:if and only if|iff|is equivalent to|are equivalent to)\b/gi,'⇔'],[/\bequivalently\b,?/gi,'⇔'],[/\bwith respect to\b/gi,'wrt'],[/\bsuch that\b/gi,'s.t.'],
   [/\bthere (?:is|are|exists?) no\b/gi,'no'],[/\bthere exists?\b/gi,'∃'],[/\bfor (?:all|every|each|any)\b/gi,'∀'],
   [/\bis (?:an? )?(?:element|member) of\b|\bbelongs to\b|\blies in\b/gi,'∈'],[/\bis (?:a )?subset of\b/gi,'⊆'],[/\bis homeomorphic to\b/gi,'≅'],
-  [/\bis not equal to\b/gi,'≠'],[/\b(?:is equal to|equals)\b/gi,'='],[/\bat most\b/gi,'≤'],[/\bat least\b/gi,'≥'],[/\bimpl(?:y|ies)\b/gi,'⇒'],
-  [/\b(?:Hence|Thus|Therefore|So),?(?=\s)/g,'⇒'],[/\bcontains\b/gi,'∋'],
+  [/\bis not equal to\b/gi,'≠'],[/\b(?:is equal to|equals)\b/gi,'='],[/\bat most\b/gi,'≤'],[/\bat least\b/gi,'≥'],[/\b(?:impl(?:y|ies)(?: that)?|it follows that)\b/gi,'⇒'],
+  [/\b(?:converges to|tends to|approaches)\b/gi,'→'],[/\b(?:is mapped to|maps to)\b/gi,'↦'],
+  [/\b(?:hence|thus|therefore|consequently)\b,?/gi,'∴'],[/\bSo\b,?(?=\s)/g,'∴'],[/\bcontains\b/gi,'∋'],
   [/\bneighbou?rhoods\b/gi,'nbds'],[/\bneighbou?rhood\b/gi,'nbd'],[/\brespectively\b/gi,'resp.'],[/\bfor example\b/gi,'e.g.'],[/\b(?:that is|in other words),/gi,'i.e.,'],
   [/\bwithout\b/gi,'w/o'],[/\bwith\b/gi,'w/'],[/\band\b/gi,'&'],
   [/\bcontinuous\b/gi,'cts'],[/\bhomeomorphism\b/gi,'homeo'],[/\bcompact\b/gi,'cpt'],[/\btopological space\b/gi,'top. sp.'],[/\btopology\b/gi,'top.'],
-  [/\bdefinition\b/gi,'def'],[/\btheorem\b/gi,'thm'],[/\bfunctions?\b/gi,'fn'],[/\bsequences?\b/gi,'seq'],[/\bequivalence\b/gi,'equiv.'],[/\b(?:because|since)\b/gi,m=>/^[BS]/.test(m)?'As':'as'],
+  [/\bdefinition\b/gi,'def'],[/\btheorem\b/gi,'thm'],[/\bfunctions?\b/gi,'fn'],[/\bsequences?\b/gi,'seq'],[/\bequivalence\b/gi,'equiv.'],[/\b(?:because|since)\b,?/gi,'∵'],
   [/\b(?:the|an)\b ?/gi,'']];
 let penAbbr=localStorage.getItem('campen.abbr')!=='0';
 const penShort=t=>penAbbr?ABBR.reduce((x,[re,to])=>x.replace(re,to),String(t)).replace(/([^.])\.\.(?!\.)/g,'$1.'):String(t);
@@ -377,20 +383,27 @@ function layout(nos){
   }
   return {pages,sent,left};
 }
-function setGlyphs(on){penGlyphs=on;localStorage.setItem('campen.glyphs',on?'1':'0');$('glyphs').checked=on;renderStore();$('answer').oninput()}
+function setGlyphs(on,g93=on){penGlyphs=on;pen93=g93;localStorage.setItem('campen.glyphs',on?'1':'0');localStorage.setItem('campen.glyphs93',g93?'1':'0');$('glyphs').checked=on;renderStore();$('answer').oninput()}
 const hasGlyph=pages=>[...pages.join('')].some(ch=>GMAP[ch]!==undefined);
+/* 펜이 거부(ACK 2)하면 한 단계씩 낮춰 다시 보냄: 09.3 기호 → 09.2 기호(∴→so, ∵→as) → 영문(09.1) */
+function downgrade(pages){
+  const t=pages.join('');
+  if(penGlyphs&&pen93&&[...G93].some(c=>t.includes(c))){log('펜이 ∴ ∵ 기호를 모름 (09.2 펌웨어로 보임) — so, as 로 바꿔 다시 보냄');setGlyphs(true,false);return true}
+  if(penGlyphs&&hasGlyph(pages)){log('펜이 수학 기호를 거부함 (09.1 펌웨어로 보임) — 영문 변환으로 다시 보냄');setGlyphs(false);return true}
+  return false;
+}
 /* make: 현재 글꼴 설정으로 쪽을 만드는 함수 (09.1 펜이 거부하면 영문으로 다시 만들어 보냄) */
 async function sendPages(make,label,why,left=[]){
   let pages=make();
   if(!pages||!pages.length){log('보낼 답이 없습니다');return}
   if(!wr){log(why+': 펜이 연결되어 있지 않아 저장만 함 ('+label+')');return}
   try{
-    try{await sendText(pages)}
-    catch(e){
-      if(!(e.rejected&&penGlyphs&&hasGlyph(pages)))throw e;
-      log('펜이 수학 기호를 거부함 (09.1 펌웨어로 보임) — 영문 변환으로 다시 보냄');
-      setGlyphs(false);pages=make();if(!pages||!pages.length)throw Error('영문으로 바꾸니 묶음이 달라짐 — 5번 칸에서 다시 골라 주세요');
-      await sendText(pages);
+    for(let k=0;;k++){
+      try{await sendText(pages);break}
+      catch(e){
+        if(!(e.rejected&&k<2&&downgrade(pages)))throw e;
+        pages=make();if(!pages||!pages.length)throw Error('기호를 바꾸니 묶음이 달라짐 — 5번 칸에서 다시 골라 주세요');
+      }
     }
     log(why+': 펜으로 보냄 — '+label+' ('+pages.length+'쪽)'+(left.length?' / 이번에 못 보낸 번호: '+left.join(', '):''));
     $('storemsg').textContent='펜에 표시 중: '+label+' ('+pages.length+'쪽)'+(left.length?' — 못 보낸 번호는 아래에서 골라 보내세요: '+left.join(', '):'')}
@@ -443,7 +456,8 @@ Numbering: "no" is the problem number as printed. Each lettered part is its own 
 
 Write compactly, like a math answer sheet: keep every qualifier and every graded piece, but shorten the wording.
 - Use standard math symbols instead of words: ∀ ∃ ∈ ∉ ⊆ ⊇ ∪ ∩ ⋃ ⋂ ∅ ⇒ ⇔ → ↦ ≠ ≤ ≥ × ∘ ≅ ∼ ∖ ℝ ℕ ℤ, Greek letters, and subscripts written as x_α.
-- Use standard abbreviations: s.t., w/, w/o, i.e., e.g., iff, nbd, WLOG, resp., wrt, cts, def., thm.
+- Write ∴ for therefore/hence/thus, ∵ for because/since, ⇒ for implies, ⇔ for if and only if.
+- Use standard abbreviations: s.t., w/, w/o, i.e., e.g., nbd, WLOG, resp., wrt, cts, def., thm.
   Example: "for every alpha in A there exists gamma in A such that" -> "∀α∈A ∃γ∈A s.t."
 - Power set: write P(X), not a script letter. Closure: cl(A). Interior: int(A).
 - No LaTeX, no Markdown, no Korean.
@@ -583,7 +597,7 @@ function setSince(ms){localStorage.setItem(W_SINCE,String(ms));$('wsince').value
 function wInfo(extra){
   const s=wSince(),q=wQueue.length+(wWorking?1:0);
   $('wmsg').textContent=(wDirs.length?'폴더 '+wDirs.length+'개':'폴더 없음')+(wTimer?' · 지켜보는 중':'')+(s?' · '+new Date(s).toLocaleString()+' 이후':'')
-    +(q?' · 풀 차례 '+q+'개':'')+(wLater.length?' · 화면이 켜지면 풀 동영상 '+wLater.length+'개':'')+(extra?' — '+extra:'');
+    +(q?' · 풀 차례 '+q+'개':'')+(wLater.length?' · Chrome으로 돌아오면 풀 동영상 '+wLater.length+'개':'')+(extra?' — '+extra:'');
 }
 function wList(){
   const ul=$('wdirs');ul.textContent='';
@@ -653,7 +667,7 @@ async function wRun(){
   if(wWorking)return;wWorking=true;
   try{while(wQueue.length){const it=wQueue.shift();wInfo(it.name+' 푸는 중');
     try{await solveFile(it.f,'폴더: '+it.name)}
-    catch(e){if(e.later){wLater.push(it);log(it.name+': 화면이 꺼져 있어 동영상을 못 읽음 — 화면을 켜면 이어서 풂')}else{log(it.name+': '+e.message);$('solvemsg').textContent='풀이 실패: '+e.message}}}}
+    catch(e){if(e.later){wLater.push(it);log(it.name+': 이 화면이 뒤에 있거나 꺼져 있어 동영상을 못 읽음 — Chrome으로 돌아오면 이어서 풂')}else{log(it.name+': '+e.message);$('solvemsg').textContent='풀이 실패: '+e.message}}}}
   finally{wWorking=false;wInfo()}
 }
 async function solveFile(f,src){
@@ -786,7 +800,7 @@ PC.watch={keep:()=>({audio:keepAudio&&!keepAudio.paused,lock:!!wLock}),setDir:h=
 $('apikey').value=localStorage.getItem(KEY_KEY)?'••••••••':'';
 $('model').value=localStorage.getItem(MODEL_KEY)||'';
 $('abbr').checked=penAbbr;$('abbr').onchange=()=>{penAbbr=$('abbr').checked;localStorage.setItem('campen.abbr',penAbbr?'1':'0');renderStore()};
-$('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);
+$('glyphs').checked=penGlyphs;$('glyphs').onchange=()=>setGlyphs($('glyphs').checked);PC.glyphs=()=>({penGlyphs,pen93});
 $('notes').value=localStorage.getItem(NOTES_KEY)||'';
 $('notes').onchange=()=>{const v=$('notes').value.trim();v?localStorage.setItem(NOTES_KEY,v):localStorage.removeItem(NOTES_KEY);$('solvemsg').textContent=v?'과목 메모 저장됨':'과목 메모 지움'};
 $('references').value=localStorage.getItem(REFERENCES_KEY)||'';
@@ -806,7 +820,7 @@ $('keysave').onclick=()=>{const v=$('apikey').value.trim();if(!v||v.startsWith('
 $('keydel').onclick=()=>{localStorage.removeItem(KEY_KEY);$('apikey').value='';$('solvemsg').textContent='키 지움'};
 
 /* ---------- 판 확인: 오래 열어 둔 화면이 예전 판이면 알려 줌 (10분마다, 화면으로 돌아올 때) ---------- */
-const HUB_VERSION='12-12 v10';$('ver').textContent=HUB_VERSION;let verAt=0;
+const HUB_VERSION='12-12 v11';$('ver').textContent=HUB_VERSION;let verAt=0;
 async function checkUpdate(){
   if(Date.now()-verAt<60000)return;verAt=Date.now();
   try{const t=await (await fetch(location.pathname,{cache:'no-store'})).text(),m=t.match(/const HUB_VERSION='([^']+)'/);
